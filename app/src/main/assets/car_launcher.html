@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1280, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>TS7 Car Launcher</title>
+<style>
+  :root {
+    --bg-root: #050507;
+    --bg-panel: #121418;
+    --bg-card: #181b20;
+    --bg-card-hover: #1e2229;
+    --border-subtle: rgba(255, 255, 255, 0.07);
+    --border-accent: rgba(139, 92, 246, 0.35);
+    --accent: #8b5cf6;
+    --accent-bright: #a78bfa;
+    --accent-dim: rgba(139, 92, 246, 0.14);
+    --text-primary: #f4f4f6;
+    --text-secondary: #8e95a2;
+    --text-muted: #585f6b;
+    --green: #34d399;
+    --amber: #fbbf24;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: var(--bg-root);
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    overflow: hidden;
+  }
+
+  .shell {
+    width: 100vw;
+    height: 100vh;
+    display: grid;
+    grid-template-columns: 112px 1fr;
+    gap: 16px;
+    padding: 16px;
+    background:
+      radial-gradient(circle at 18% 12%, rgba(139, 92, 246, 0.08), transparent 42%),
+      radial-gradient(circle at 85% 88%, rgba(139, 92, 246, 0.05), transparent 40%),
+      var(--bg-root);
+  }
+
+  /* Left Dock */
+  .dock {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-subtle);
+    border-radius: 22px;
+    padding: 16px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .dock-clock {
+    text-align: center;
+    width: 100%;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .clock-time {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    line-height: 1.1;
+    color: var(--text-primary);
+  }
+
+  .clock-date {
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+  }
+
+  .dock-status {
+    margin-top: 8px;
+    font-size: 10px;
+    color: var(--accent-bright);
+    background: var(--accent-dim);
+    border: 1px solid rgba(139, 92, 246, 0.22);
+    border-radius: 999px;
+    padding: 3px 8px;
+    display: inline-block;
+    letter-spacing: 0.3px;
+  }
+
+  .dock-quick {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    align-items: center;
+  }
+
+  .dock-btn {
+    width: 72px;
+    height: 72px;
+    border-radius: 18px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .dock-btn:active {
+    transform: scale(0.94);
+  }
+
+  .dock-btn:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-accent);
+  }
+
+  .dock-btn svg {
+    width: 24px;
+    height: 24px;
+    stroke: var(--accent-bright);
+    fill: none;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .dock-btn span {
+    font-size: 11px;
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+
+  .dock-toggle {
+    width: 72px;
+    height: 64px;
+    border-radius: 18px;
+    background: var(--accent-dim);
+    border: 1px solid var(--border-accent);
+    color: var(--text-primary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.15s ease;
+  }
+
+  .dock-toggle:active {
+    transform: scale(0.94);
+  }
+
+  .dock-toggle.active {
+    background: var(--accent);
+    border-color: var(--accent-bright);
+  }
+
+  .dock-toggle.active svg {
+    stroke: #ffffff;
+  }
+
+  .dock-toggle.active span {
+    color: #ffffff;
+  }
+
+  .dock-toggle svg {
+    width: 22px;
+    height: 22px;
+    stroke: var(--accent-bright);
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .dock-toggle span {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent-bright);
+  }
+
+  /* Main Area */
+  .main {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .view {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(0.985);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+
+  .view.active {
+    opacity: 1;
+    pointer-events: auto;
+    transform: scale(1);
+  }
+
+  /* Dashboard Layout */
+  .dashboard {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 16px;
+    height: 100%;
+  }
+
+  .card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-subtle);
+    border-radius: 22px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Map Card */
+  .map-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    cursor: pointer;
+    background: #0c0e13;
+  }
+
+  .map-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .turn-banner {
+    position: relative;
+    z-index: 2;
+    margin: 16px;
+    padding: 14px 18px;
+    background: rgba(18, 20, 24, 0.9);
+    border: 1px solid var(--border-accent);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    backdrop-filter: blur(8px);
+    max-width: 420px;
+  }
+
+  .turn-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background: var(--accent-dim);
+    border: 1px solid var(--border-accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .turn-icon svg {
+    width: 26px;
+    height: 26px;
+    stroke: var(--accent-bright);
+    fill: none;
+    stroke-width: 2.3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .turn-dist {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.1;
+  }
+
+  .turn-street {
+    margin-top: 3px;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+
+  .map-footer {
+    position: relative;
+    z-index: 2;
+    margin: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .map-pill {
+    background: rgba(18, 20, 24, 0.88);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 8px 14px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .map-pill strong {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  .dot-live {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+  }
+
+  /* Right Column */
+  .right-col {
+    display: grid;
+    grid-template-rows: 1.15fr 1fr;
+    gap: 16px;
+    height: 100%;
+  }
+
+  /* Player Card */
+  .player-card {
+    padding: 20px 22px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: linear-gradient(160deg, #16181f 0%, #111318 100%);
+  }
+
+  .player-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .player-badge {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent-bright);
+    background: var(--accent-dim);
+    border: 1px solid rgba(139, 92, 246, 0.25);
+    padding: 4px 10px;
+    border-radius: 999px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+  }
+
+  .eq {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 18px;
+  }
+
+  .eq span {
+    width: 3px;
+    border-radius: 2px;
+    background: var(--accent-bright);
+    height: 6px;
+    animation: eqBounce 0.9s ease-in-out infinite alternate;
+  }
+
+  .eq.paused span {
+    animation-play-state: paused;
+    height: 4px !important;
+    opacity: 0.4;
+  }
+
+  .eq span:nth-child(1) { animation-delay: 0s; height: 10px; }
+  .eq span:nth-child(2) { animation-delay: 0.18s; height: 17px; }
+  .eq span:nth-child(3) { animation-delay: 0.35s; height: 12px; }
+  .eq span:nth-child(4) { animation-delay: 0.12s; height: 16px; }
+  .eq span:nth-child(5) { animation-delay: 0.28s; height: 8px; }
+
+  @keyframes eqBounce {
+    0% { transform: scaleY(0.35); }
+    100% { transform: scaleY(1); }
+  }
+
+  .track-info {
+    margin: 8px 0;
+  }
+
+  .track-title {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .track-artist {
+    margin-top: 4px;
+    font-size: 14px;
+    color: var(--text-secondary);
+  }
+
+  .progress-wrap {
+    margin: 6px 0 10px;
+  }
+
+  .progress-bar {
+    width: 100%;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    width: 42%;
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-bright));
+    border-radius: 999px;
+    transition: width 0.4s linear;
+  }
+
+  .progress-times {
+    margin-top: 6px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .player-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+  }
+
+  .ctrl-btn {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.1s ease, border-color 0.15s ease;
+  }
+
+  .ctrl-btn:active {
+    transform: scale(0.92);
+  }
+
+  .ctrl-btn:hover {
+    border-color: var(--border-accent);
+  }
+
+  .ctrl-btn.play {
+    width: 58px;
+    height: 58px;
+    border-radius: 18px;
+    background: var(--accent);
+    border-color: var(--accent-bright);
+  }
+
+  .ctrl-btn svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+  }
+
+  /* Info Toggle Card (Weather / OBD-II) */
+  .info-card {
+    padding: 20px 22px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+
+  .info-card:hover {
+    border-color: var(--border-accent);
+  }
+
+  .info-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .info-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.3px;
+  }
+
+  .info-switch-hint {
+    font-size: 11px;
+    color: var(--accent-bright);
+    background: var(--accent-dim);
+    padding: 3px 9px;
+    border-radius: 999px;
+  }
+
+  .weather-body {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 8px 0;
+  }
+
+  .weather-temp {
+    font-size: 46px;
+    font-weight: 700;
+    letter-spacing: -1.5px;
+    color: var(--text-primary);
+  }
+
+  .weather-desc {
+    font-size: 14px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+  }
+
+  .weather-meta {
+    display: flex;
+    gap: 18px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    border-top: 1px solid var(--border-subtle);
+    padding-top: 12px;
+  }
+
+  .weather-meta strong {
+    color: var(--text-primary);
+  }
+
+  .obd-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-top: 10px;
+  }
+
+  .obd-item {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 14px;
+    padding: 12px 14px;
+  }
+
+  .obd-label {
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .obd-val {
+    margin-top: 4px;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .obd-val.accent {
+    color: var(--accent-bright);
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  /* Apps View */
+  .apps-view {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-subtle);
+    border-radius: 22px;
+    padding: 22px 26px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
+  }
+
+  .apps-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .apps-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .apps-subtitle {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+  }
+
+  .page-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .page-btn {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .page-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  .page-dots {
+    display: flex;
+    gap: 8px;
+    padding: 0 6px;
+  }
+
+  .page-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--text-muted);
+    transition: width 0.2s ease, background 0.2s ease;
+    cursor: pointer;
+  }
+
+  .page-dot.active {
+    width: 24px;
+    background: var(--accent);
+  }
+
+  .apps-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 16px;
+    flex: 1;
+    margin-top: 18px;
+  }
+
+  .app-tile {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    cursor: pointer;
+    padding: 16px;
+    transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .app-tile:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-accent);
+  }
+
+  .app-tile:active {
+    transform: scale(0.95);
+  }
+
+  .app-icon {
+    width: 60px;
+    height: 60px;
+    border-radius: 18px;
+    background: var(--accent-dim);
+    border: 1px solid rgba(139, 92, 246, 0.24);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .app-icon svg {
+    width: 28px;
+    height: 28px;
+    stroke: var(--accent-bright);
+    fill: none;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .app-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+    text-align: center;
+    line-height: 1.25;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 26px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(24, 27, 32, 0.96);
+    border: 1px solid var(--border-accent);
+    color: var(--text-primary);
+    padding: 12px 22px;
+    border-radius: 14px;
+    font-size: 14px;
+    font-weight: 500;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 100;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Left Dock -->
+    <aside class="dock">
+      <div class="dock-clock">
+        <div class="clock-time" id="clockTime">12:00</div>
+        <div class="clock-date" id="clockDate">ПН, 22 ДЕК</div>
+        <div class="dock-status">TS7 · 1280×720</div>
+      </div>
+
+      <div class="dock-quick">
+        <button class="dock-btn" onclick="launchApp('Навигатор')" title="Навигатор">
+          <svg viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>
+          <span>Карта</span>
+        </button>
+        <button class="dock-btn" onclick="launchApp('Spotify')" title="Spotify">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="M8 14.5c2.5-1 5.5-1 8 .5"></path><path d="M7 11.5c3.2-1.2 6.8-1.2 10 .6"></path><path d="M6.5 8.5c3.8-1.4 8-1.4 11.5.7"></path></svg>
+          <span>Spotify</span>
+        </button>
+        <button class="dock-btn" onclick="launchApp('Радио')" title="Радио">
+          <svg viewBox="0 0 24 24"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"></path><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"></path><circle cx="12" cy="12" r="2"></circle><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"></path><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"></path></svg>
+          <span>Радио</span>
+        </button>
+      </div>
+
+      <button class="dock-toggle" id="viewToggleBtn" onclick="toggleView()">
+        <svg viewBox="0 0 24 24">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+        </svg>
+        <span id="viewToggleLabel">Меню</span>
+      </button>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main">
+      <!-- Dashboard View -->
+      <section class="view active" id="dashboardView">
+        <div class="dashboard">
+          <!-- Vector Map -->
+          <div class="card map-card" onclick="launchApp('Навигатор')">
+            <svg class="map-svg" viewBox="0 0 700 680" preserveAspectRatio="xMidYMid slice">
+              <defs>
+                <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="6" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+              <rect width="700" height="680" fill="#0b0d12" />
+              <!-- Subtle City Blocks & Roads -->
+              <g stroke="#171b24" stroke-width="10" fill="none">
+                <path d="M-20 120 L720 160" />
+                <path d="M-20 300 L720 260" />
+                <path d="M-20 480 L720 510" />
+                <path d="M130 -20 L90 700" />
+                <path d="M310 -20 L340 700" />
+                <path d="M510 -20 L470 700" />
+              </g>
+              <g stroke="#12161e" stroke-width="5" fill="none">
+                <path d="M20 40 L260 660" />
+                <path d="M590 20 L650 660" />
+                <path d="M40 210 L680 200" />
+                <path d="M40 390 L680 410" />
+              </g>
+              <!-- Violet Route -->
+              <path d="M210 640 L230 485 L330 480 L325 280 L520 265 L540 110"
+                    stroke="rgba(139,92,246,0.28)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+              <path d="M210 640 L230 485 L330 480 L325 280 L520 265 L540 110"
+                    stroke="#8b5cf6" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none" filter="url(#glow)" />
+              <!-- Destination Pin -->
+              <circle cx="540" cy="110" r="10" fill="#a78bfa" />
+              <circle cx="540" cy="110" r="20" fill="rgba(139,92,246,0.22)" />
+              <!-- Car Position Arrow -->
+              <g transform="translate(328, 395)">
+                <circle r="22" fill="rgba(139,92,246,0.2)" />
+                <polygon points="0,-13 10,11 0,6 -10,11" fill="#f4f4f6" stroke="#8b5cf6" stroke-width="2" />
+              </g>
+            </svg>
+
+            <div class="turn-banner">
+              <div class="turn-icon">
+                <svg viewBox="0 0 24 24">
+                  <path d="M9 18v-7a3 3 0 0 1 3-3h7"></path>
+                  <polyline points="15 4 19 8 15 12"></polyline>
+                </svg>
+              </div>
+              <div>
+                <div class="turn-dist">250 м</div>
+                <div class="turn-street">Поверните направо · пр. Советский</div>
+              </div>
+            </div>
+
+            <div class="map-footer">
+              <div class="map-pill">
+                <span class="dot-live"></span>
+                <span>GPS активен · <strong>Кемерово</strong></span>
+              </div>
+              <div class="map-pill">
+                <span>Прибытие <strong>14 мин · 6.4 км</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column -->
+          <div class="right-col">
+            <!-- Player Card -->
+            <div class="card player-card">
+              <div class="player-top">
+                <span class="player-badge">Медиа · BT Audio</span>
+                <div class="eq" id="eqBars">
+                  <span></span><span></span><span></span><span></span><span></span>
+                </div>
+              </div>
+
+              <div class="track-info">
+                <div class="track-title" id="trackTitle">Nightcall</div>
+                <div class="track-artist" id="trackArtist">Kavinsky · OutRun</div>
+              </div>
+
+              <div class="progress-wrap">
+                <div class="progress-bar">
+                  <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <div class="progress-times">
+                  <span id="timeCurrent">01:48</span>
+                  <span id="timeTotal">04:18</span>
+                </div>
+              </div>
+
+              <div class="player-controls">
+                <button class="ctrl-btn" onclick="prevTrack()" aria-label="Предыдущий">
+                  <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+                </button>
+                <button class="ctrl-btn play" id="playBtn" onclick="togglePlay()" aria-label="Пауза">
+                  <svg id="playIcon" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                </button>
+                <button class="ctrl-btn" onclick="nextTrack()" aria-label="Следующий">
+                  <svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zm-10 12l8.5-6L6 6v12z"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Toggleable Weather / OBD-II Card -->
+            <div class="card info-card" onclick="toggleInfoCard()">
+              <div class="info-header">
+                <span class="info-title" id="infoTitle">Погода · Кемерово</span>
+                <span class="info-switch-hint" id="infoHint">Нажмите для OBD-II</span>
+              </div>
+
+              <div id="weatherPanel">
+                <div class="weather-body">
+                  <div>
+                    <div class="weather-temp">-14°C</div>
+                    <div class="weather-desc">Малооблачно · Сухо</div>
+                  </div>
+                  <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
+                  </svg>
+                </div>
+                <div class="weather-meta">
+                  <span>Ощущается: <strong>-19°C</strong></span>
+                  <span>Ветер: <strong>4 м/с</strong></span>
+                  <span>Влажность: <strong>72%</strong></span>
+                </div>
+              </div>
+
+              <div id="obdPanel" class="hidden">
+                <div class="obd-grid">
+                  <div class="obd-item">
+                    <div class="obd-label">Обороты (RPM)</div>
+                    <div class="obd-val accent">1 450</div>
+                  </div>
+                  <div class="obd-item">
+                    <div class="obd-label">Охл. жидкость</div>
+                    <div class="obd-val">88 °C</div>
+                  </div>
+                  <div class="obd-item">
+                    <div class="obd-label">Напряжение АКБ</div>
+                    <div class="obd-val">14.2 V</div>
+                  </div>
+                  <div class="obd-item">
+                    <div class="obd-label">Расход</div>
+                    <div class="obd-val">8.6 л/100</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- All Apps View -->
+      <section class="view" id="appsView">
+        <div class="apps-view">
+          <div class="apps-header">
+            <div>
+              <div class="apps-title">Все приложения</div>
+              <div class="apps-subtitle" id="appsPageLabel">Страница 1 из 2</div>
+            </div>
+            <div class="page-controls">
+              <button class="page-btn" id="prevPageBtn" onclick="setAppsPage(0)">Назад</button>
+              <div class="page-dots">
+                <div class="page-dot active" id="dot0" onclick="setAppsPage(0)"></div>
+                <div class="page-dot" id="dot1" onclick="setAppsPage(1)"></div>
+              </div>
+              <button class="page-btn" id="nextPageBtn" onclick="setAppsPage(1)">Далее</button>
+            </div>
+          </div>
+
+          <div class="apps-grid" id="appsGrid"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+  const apps = [
+    { name: 'Навигатор', icon: '<polygon points="3 11 22 2 13 21 11 13 3 11"></polygon>' },
+    { name: 'Spotify', icon: '<circle cx="12" cy="12" r="10"></circle><path d="M8 14.5c2.5-1 5.5-1 8 .5"></path><path d="M7 11.5c3.2-1.2 6.8-1.2 10 .6"></path><path d="M6.5 8.5c3.8-1.4 8-1.4 11.5.7"></path>' },
+    { name: 'YouTube', icon: '<rect x="2" y="5" width="20" height="14" rx="4"></rect><polygon points="10 9 15 12 10 15 10 9"></polygon>' },
+    { name: 'Радио', icon: '<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"></path><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"></path><circle cx="12" cy="12" r="2"></circle><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"></path><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"></path>' },
+    { name: 'Bluetooth', icon: '<polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"></polyline>' },
+    { name: 'Музыка', icon: '<path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle>' },
+    { name: 'Torque', icon: '<path d="M12 13V7"></path><path d="M12 13l4 2"></path><path d="M20.4 14.5A9 9 0 1 0 3.6 14.5"></path>' },
+    { name: 'Настройки / Кнопки руля', icon: '<circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>' },
+    { name: 'Эквалайзер', icon: '<line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line>' },
+    { name: 'HUD Speed', icon: '<path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path>' },
+    { name: 'RUTUBE', icon: '<rect x="3" y="4" width="18" height="16" rx="3"></rect><polygon points="10 8.5 16 12 10 15.5 10 8.5"></polygon>' },
+    { name: 'Chrome', icon: '<circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="4"></circle><line x1="21.17" y1="8" x2="12" y2="8"></line><line x1="3.95" y1="6.06" x2="8.54" y2="14"></line><line x1="10.88" y1="21.94" x2="15.46" y2="14"></line>' },
+    { name: 'Проводник', icon: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>' },
+    { name: 'CarMate', icon: '<path d="M5 17h14v-5l-2-5H7L5 12v5z"></path><circle cx="7.5" cy="17.5" r="1.5"></circle><circle cx="16.5" cy="17.5" r="1.5"></circle>' },
+    { name: 'AGAMA', icon: '<polygon points="12 2 15 8.5 22 9.3 17 14 18.2 21 12 17.5 5.8 21 7 14 2 9.3 9 8.5 12 2"></polygon>' }
+  ];
+
+  let currentView = 'dashboard';
+  let currentPage = 0;
+  let isObdMode = false;
+  let isPlaying = true;
+  let trackIndex = 0;
+  let toastTimer = null;
+
+  const tracks = [
+    { title: 'Nightcall', artist: 'Kavinsky · OutRun', cur: '01:48', total: '04:18', pct: '42%' },
+    { title: 'Midnight City', artist: 'M83 · Hurry Up', cur: '02:11', total: '04:03', pct: '54%' },
+    { title: 'Resonance', artist: 'HOME · Odyssey', cur: '01:05', total: '03:32', pct: '31%' }
+  ];
+
+  function updateClock() {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    document.getElementById('clockTime').textContent = hh + ':' + mm;
+
+    const days = ['ВС', 'ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ'];
+    const months = ['ЯНВ', 'ФЕВ', 'МАР', 'АПР', 'МАЙ', 'ИЮН', 'ИЮЛ', 'АВГ', 'СЕН', 'ОКТ', 'НОЯ', 'ДЕК'];
+    document.getElementById('clockDate').textContent =
+      days[now.getDay()] + ', ' + now.getDate() + ' ' + months[now.getMonth()];
+  }
+
+  function toggleView() {
+    const dash = document.getElementById('dashboardView');
+    const appsView = document.getElementById('appsView');
+    const btn = document.getElementById('viewToggleBtn');
+    const label = document.getElementById('viewToggleLabel');
+
+    if (currentView === 'dashboard') {
+      currentView = 'apps';
+      dash.classList.remove('active');
+      appsView.classList.add('active');
+      btn.classList.add('active');
+      label.textContent = 'Домой';
+    } else {
+      currentView = 'dashboard';
+      appsView.classList.remove('active');
+      dash.classList.add('active');
+      btn.classList.remove('active');
+      label.textContent = 'Меню';
+    }
+  }
+
+  function toggleInfoCard() {
+    isObdMode = !isObdMode;
+    const weather = document.getElementById('weatherPanel');
+    const obd = document.getElementById('obdPanel');
+    const title = document.getElementById('infoTitle');
+    const hint = document.getElementById('infoHint');
+
+    if (isObdMode) {
+      weather.classList.add('hidden');
+      obd.classList.remove('hidden');
+      title.textContent = 'Телеметрия OBD-II';
+      hint.textContent = 'Нажмите для погоды';
+    } else {
+      obd.classList.add('hidden');
+      weather.classList.remove('hidden');
+      title.textContent = 'Погода · Кемерово';
+      hint.textContent = 'Нажмите для OBD-II';
+    }
+  }
+
+  function renderTrack() {
+    const t = tracks[trackIndex];
+    document.getElementById('trackTitle').textContent = t.title;
+    document.getElementById('trackArtist').textContent = t.artist;
+    document.getElementById('timeCurrent').textContent = t.cur;
+    document.getElementById('timeTotal').textContent = t.total;
+    document.getElementById('progressFill').style.width = t.pct;
+  }
+
+  function togglePlay() {
+    isPlaying = !isPlaying;
+    const eq = document.getElementById('eqBars');
+    const icon = document.getElementById('playIcon');
+    if (isPlaying) {
+      eq.classList.remove('paused');
+      icon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+    } else {
+      eq.classList.add('paused');
+      icon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+    }
+  }
+
+  function prevTrack() {
+    trackIndex = (trackIndex - 1 + tracks.length) % tracks.length;
+    renderTrack();
+  }
+
+  function nextTrack() {
+    trackIndex = (trackIndex + 1) % tracks.length;
+    renderTrack();
+  }
+
+  function setAppsPage(page) {
+    currentPage = page;
+    const grid = document.getElementById('appsGrid');
+    const slice = apps.slice(page * 8, page * 8 + 8);
+    grid.innerHTML = slice.map(app => `
+      <div class="app-tile" onclick="launchApp('${app.name.replace(/'/g, "\\'")}')">
+        <div class="app-icon">
+          <svg viewBox="0 0 24 24">${app.icon}</svg>
+        </div>
+        <div class="app-name">${app.name}</div>
+      </div>
+    `).join('');
+
+    document.getElementById('appsPageLabel').textContent = 'Страница ' + (page + 1) + ' из 2';
+    document.getElementById('dot0').classList.toggle('active', page === 0);
+    document.getElementById('dot1').classList.toggle('active', page === 1);
+    document.getElementById('prevPageBtn').disabled = page === 0;
+    document.getElementById('nextPageBtn').disabled = page === 1;
+  }
+
+  function launchApp(name) {
+    if (window.AndroidLauncher && typeof window.AndroidLauncher.launch === 'function') {
+      const ok = window.AndroidLauncher.launch(name);
+      if (!ok) {
+        showToast('Приложение «' + name + '» не найдено на устройстве');
+      }
+    } else {
+      showToast('Запуск: ' + name + ' (режим предпросмотра)');
+    }
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  updateClock();
+  setInterval(updateClock, 10000);
+  renderTrack();
+  setAppsPage(0);
+</script>
+</body>
+</html>
