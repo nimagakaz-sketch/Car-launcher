@@ -97,6 +97,8 @@ class MainActivity : AppCompatActivity() {
                 "com.navitel",
                 "com.waze"
             ),
+            "яндекс музыка" to listOf("ru.yandex.music", "com.yandex.music"),
+            "я.музыка" to listOf("ru.yandex.music", "com.yandex.music"),
             "spotify" to listOf("com.spotify.music", "com.spotify.lite"),
             "youtube" to listOf("com.google.android.youtube", "app.revanced.android.youtube"),
             "радио" to listOf(
