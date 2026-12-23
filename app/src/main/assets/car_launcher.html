@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=1280, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>TS7 Car Launcher</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
   :root {
     --bg-root: #050507;
@@ -18,8 +19,6 @@
     --text-primary: #f4f4f6;
     --text-secondary: #8e95a2;
     --text-muted: #585f6b;
-    --green: #34d399;
-    --amber: #fbbf24;
   }
 
   * {
@@ -242,19 +241,33 @@
     flex-direction: column;
     justify-content: space-between;
     cursor: pointer;
-    background: #0c0e13;
+    background: #0b0d12;
   }
 
-  .map-svg {
+  #leafletMap {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
+    z-index: 1;
+    background: #0b0d12;
+  }
+
+  .leaflet-control-attribution {
+    display: none !important;
+  }
+
+  .map-fallback-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
   }
 
   .turn-banner {
     position: relative;
-    z-index: 2;
+    z-index: 10;
     margin: 16px;
     padding: 14px 18px;
     background: rgba(18, 20, 24, 0.9);
@@ -290,7 +303,7 @@
   }
 
   .turn-dist {
-    font-size: 22px;
+    font-size: 20px;
     font-weight: 700;
     color: var(--text-primary);
     line-height: 1.1;
@@ -304,7 +317,7 @@
 
   .map-footer {
     position: relative;
-    z-index: 2;
+    z-index: 10;
     margin: 16px;
     display: flex;
     align-items: center;
@@ -321,6 +334,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
+    backdrop-filter: blur(6px);
   }
 
   .map-pill strong {
@@ -357,6 +371,13 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
+  }
+
+  .player-badges {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
 
   .player-badge {
@@ -369,6 +390,17 @@
     border-radius: 999px;
     letter-spacing: 0.4px;
     text-transform: uppercase;
+  }
+
+  .perm-btn {
+    font-size: 11px;
+    font-weight: 600;
+    color: #fbbf24;
+    background: rgba(251, 191, 36, 0.12);
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
   }
 
   .eq {
@@ -420,6 +452,9 @@
     margin-top: 4px;
     font-size: 14px;
     color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .progress-wrap {
@@ -435,7 +470,7 @@
   }
 
   .progress-fill {
-    width: 42%;
+    width: 0%;
     height: 100%;
     background: linear-gradient(90deg, var(--accent), var(--accent-bright));
     border-radius: 999px;
@@ -796,69 +831,38 @@
       <!-- Dashboard View -->
       <section class="view active" id="dashboardView">
         <div class="dashboard">
-          <!-- Vector Map -->
+          <!-- Live GPS Map -->
           <div class="card map-card" onclick="launchApp('Навигатор')">
-            <svg class="map-svg" viewBox="0 0 700 680" preserveAspectRatio="xMidYMid slice">
-              <defs>
-                <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-                  <feGaussianBlur stdDeviation="6" result="blur" />
-                  <feMerge>
-                    <feMergeNode in="blur" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
-              </defs>
+            <svg class="map-fallback-svg" viewBox="0 0 700 680" preserveAspectRatio="xMidYMid slice">
               <rect width="700" height="680" fill="#0b0d12" />
-              <!-- Subtle City Blocks & Roads -->
-              <g stroke="#171b24" stroke-width="10" fill="none">
-                <path d="M-20 120 L720 160" />
-                <path d="M-20 300 L720 260" />
-                <path d="M-20 480 L720 510" />
-                <path d="M130 -20 L90 700" />
-                <path d="M310 -20 L340 700" />
-                <path d="M510 -20 L470 700" />
-              </g>
-              <g stroke="#12161e" stroke-width="5" fill="none">
-                <path d="M20 40 L260 660" />
-                <path d="M590 20 L650 660" />
-                <path d="M40 210 L680 200" />
-                <path d="M40 390 L680 410" />
-              </g>
-              <!-- Violet Route -->
-              <path d="M210 640 L230 485 L330 480 L325 280 L520 265 L540 110"
-                    stroke="rgba(139,92,246,0.28)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" fill="none" />
-              <path d="M210 640 L230 485 L330 480 L325 280 L520 265 L540 110"
-                    stroke="#8b5cf6" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none" filter="url(#glow)" />
-              <!-- Destination Pin -->
-              <circle cx="540" cy="110" r="10" fill="#a78bfa" />
-              <circle cx="540" cy="110" r="20" fill="rgba(139,92,246,0.22)" />
-              <!-- Car Position Arrow -->
-              <g transform="translate(328, 395)">
-                <circle r="22" fill="rgba(139,92,246,0.2)" />
-                <polygon points="0,-13 10,11 0,6 -10,11" fill="#f4f4f6" stroke="#8b5cf6" stroke-width="2" />
+              <g stroke="#171b24" stroke-width="8" fill="none">
+                <path d="M-20 140 L720 180" />
+                <path d="M-20 340 L720 310" />
+                <path d="M160 -20 L130 700" />
+                <path d="M440 -20 L410 700" />
               </g>
             </svg>
+            <div id="leafletMap"></div>
 
             <div class="turn-banner">
               <div class="turn-icon">
                 <svg viewBox="0 0 24 24">
-                  <path d="M9 18v-7a3 3 0 0 1 3-3h7"></path>
-                  <polyline points="15 4 19 8 15 12"></polyline>
+                  <polygon points="3 11 22 2 13 21 11 13 3 11"></polygon>
                 </svg>
               </div>
               <div>
-                <div class="turn-dist">250 м</div>
-                <div class="turn-street">Поверните направо · пр. Советский</div>
+                <div class="turn-dist" id="gpsSpeed">0 км/ч</div>
+                <div class="turn-street">Нажмите на карту для Яндекс Навигатора</div>
               </div>
             </div>
 
             <div class="map-footer">
               <div class="map-pill">
                 <span class="dot-live"></span>
-                <span>GPS активен · <strong>Кемерово</strong></span>
+                <span id="gpsCoordsText">GPS · <strong>55.3549, 86.0873</strong></span>
               </div>
               <div class="map-pill">
-                <span>Прибытие <strong>14 мин · 6.4 км</strong></span>
+                <span>Кемерово</span>
               </div>
             </div>
           </div>
@@ -868,15 +872,20 @@
             <!-- Player Card -->
             <div class="card player-card">
               <div class="player-top">
-                <span class="player-badge">Медиа · BT Audio</span>
-                <div class="eq" id="eqBars">
+                <div class="player-badges">
+                  <span class="player-badge" id="playerBadge">Медиа · Нет активной сессии</span>
+                  <button class="perm-btn hidden" id="notifPermBtn" onclick="requestNotifAccess(event)">
+                    Разрешить доступ
+                  </button>
+                </div>
+                <div class="eq paused" id="eqBars">
                   <span></span><span></span><span></span><span></span><span></span>
                 </div>
               </div>
 
               <div class="track-info">
-                <div class="track-title" id="trackTitle">Nightcall</div>
-                <div class="track-artist" id="trackArtist">Kavinsky · OutRun</div>
+                <div class="track-title" id="trackTitle">Нет воспроизведения</div>
+                <div class="track-artist" id="trackArtist">Включите Яндекс Музыку, Spotify или BT Audio</div>
               </div>
 
               <div class="progress-wrap">
@@ -884,8 +893,8 @@
                   <div class="progress-fill" id="progressFill"></div>
                 </div>
                 <div class="progress-times">
-                  <span id="timeCurrent">01:48</span>
-                  <span id="timeTotal">04:18</span>
+                  <span id="timeCurrent">00:00</span>
+                  <span id="timeTotal">00:00</span>
                 </div>
               </div>
 
@@ -893,8 +902,8 @@
                 <button class="ctrl-btn" onclick="prevTrack()" aria-label="Предыдущий">
                   <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
                 </button>
-                <button class="ctrl-btn play" id="playBtn" onclick="togglePlay()" aria-label="Пауза">
-                  <svg id="playIcon" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                <button class="ctrl-btn play" id="playBtn" onclick="togglePlay()" aria-label="Воспроизведение/Пауза">
+                  <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
                 </button>
                 <button class="ctrl-btn" onclick="nextTrack()" aria-label="Следующий">
                   <svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zm-10 12l8.5-6L6 6v12z"/></svg>
@@ -912,17 +921,19 @@
               <div id="weatherPanel">
                 <div class="weather-body">
                   <div>
-                    <div class="weather-temp">-14°C</div>
-                    <div class="weather-desc">Малооблачно · Сухо</div>
+                    <div class="weather-temp" id="weatherTemp">--°C</div>
+                    <div class="weather-desc" id="weatherDesc">Загрузка данных...</div>
                   </div>
-                  <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
-                  </svg>
+                  <div id="weatherIconWrap">
+                    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
+                    </svg>
+                  </div>
                 </div>
                 <div class="weather-meta">
-                  <span>Ощущается: <strong>-19°C</strong></span>
-                  <span>Ветер: <strong>4 м/с</strong></span>
-                  <span>Влажность: <strong>72%</strong></span>
+                  <span>Ощущается: <strong id="weatherFeels">--°C</strong></span>
+                  <span>Ветер: <strong id="weatherWind">-- м/с</strong></span>
+                  <span>Влажность: <strong id="weatherHumidity">--%</strong></span>
                 </div>
               </div>
 
@@ -977,6 +988,7 @@
 
   <div class="toast" id="toast"></div>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
   const apps = [
     { name: 'Навигатор', icon: '<polygon points="3 11 22 2 13 21 11 13 3 11"></polygon>' },
@@ -996,18 +1008,20 @@
     { name: 'AGAMA', icon: '<polygon points="12 2 15 8.5 22 9.3 17 14 18.2 21 12 17.5 5.8 21 7 14 2 9.3 9 8.5 12 2"></polygon>' }
   ];
 
+  const DEFAULT_LAT = 55.3549;
+  const DEFAULT_LON = 86.0873;
+  const WEATHER_CACHE_KEY = 'ts7_weather_cache_v1';
+  const WEATHER_TTL_MS = 20 * 60 * 1000;
+
   let currentView = 'dashboard';
   let currentPage = 0;
   let isObdMode = false;
-  let isPlaying = true;
-  let trackIndex = 0;
+  let isPlaying = false;
   let toastTimer = null;
-
-  const tracks = [
-    { title: 'Nightcall', artist: 'Kavinsky · OutRun', cur: '01:48', total: '04:18', pct: '42%' },
-    { title: 'Midnight City', artist: 'M83 · Hurry Up', cur: '02:11', total: '04:03', pct: '54%' },
-    { title: 'Resonance', artist: 'HOME · Odyssey', cur: '01:05', total: '03:32', pct: '31%' }
-  ];
+  let currentLat = DEFAULT_LAT;
+  let currentLon = DEFAULT_LON;
+  let leafletMap = null;
+  let carMarker = null;
 
   function updateClock() {
     const now = new Date();
@@ -1062,38 +1076,216 @@
     }
   }
 
-  function renderTrack() {
-    const t = tracks[trackIndex];
-    document.getElementById('trackTitle').textContent = t.title;
-    document.getElementById('trackArtist').textContent = t.artist;
-    document.getElementById('timeCurrent').textContent = t.cur;
-    document.getElementById('timeTotal').textContent = t.total;
-    document.getElementById('progressFill').style.width = t.pct;
+  /* --- Real Media Session --- */
+  function formatMs(ms) {
+    if (!ms || ms <= 0) return '00:00';
+    const totalSec = Math.floor(ms / 1000);
+    const min = Math.floor(totalSec / 60);
+    const sec = totalSec % 60;
+    return String(min).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
   }
 
-  function togglePlay() {
-    isPlaying = !isPlaying;
+  function checkNotificationPermission() {
+    const btn = document.getElementById('notifPermBtn');
+    if (window.AndroidLauncher && typeof window.AndroidLauncher.hasNotificationAccess === 'function') {
+      const granted = window.AndroidLauncher.hasNotificationAccess();
+      btn.classList.toggle('hidden', granted);
+    }
+  }
+
+  function requestNotifAccess(e) {
+    if (e) e.stopPropagation();
+    if (window.AndroidLauncher && typeof window.AndroidLauncher.openNotificationAccessSettings === 'function') {
+      window.AndroidLauncher.openNotificationAccessSettings();
+    }
+  }
+
+  window.onMediaUpdate = function(data) {
+    if (!data) return;
+    checkNotificationPermission();
+
+    const badge = document.getElementById('playerBadge');
+    const title = document.getElementById('trackTitle');
+    const artist = document.getElementById('trackArtist');
     const eq = document.getElementById('eqBars');
-    const icon = document.getElementById('playIcon');
+    const playIcon = document.getElementById('playIcon');
+    const curEl = document.getElementById('timeCurrent');
+    const totEl = document.getElementById('timeTotal');
+    const fill = document.getElementById('progressFill');
+
+    if (!data.hasSession) {
+      badge.textContent = 'Медиа · Ожидание';
+      title.textContent = 'Нет воспроизведения';
+      artist.textContent = 'Включите Яндекс Музыку, Spotify или BT Audio';
+      isPlaying = false;
+      eq.classList.add('paused');
+      playIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+      curEl.textContent = '00:00';
+      totEl.textContent = '00:00';
+      fill.style.width = '0%';
+      return;
+    }
+
+    badge.textContent = 'Медиа · ' + (data.appName || 'Плеер');
+    title.textContent = data.title || 'Без названия';
+    artist.textContent = data.artist || 'Неизвестный исполнитель';
+    isPlaying = !!data.isPlaying;
+
     if (isPlaying) {
       eq.classList.remove('paused');
-      icon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+      playIcon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
     } else {
       eq.classList.add('paused');
-      icon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+      playIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+    }
+
+    const dur = Number(data.duration) || 0;
+    const pos = Number(data.position) || 0;
+    curEl.textContent = formatMs(pos);
+    totEl.textContent = formatMs(dur);
+    const pct = dur > 0 ? Math.min(100, Math.max(0, (pos / dur) * 100)) : 0;
+    fill.style.width = pct.toFixed(1) + '%';
+  };
+
+  function togglePlay() {
+    if (window.AndroidLauncher && typeof window.AndroidLauncher.mediaPlayPause === 'function') {
+      window.AndroidLauncher.mediaPlayPause();
+    } else {
+      isPlaying = !isPlaying;
+      document.getElementById('eqBars').classList.toggle('paused', !isPlaying);
+      document.getElementById('playIcon').innerHTML = isPlaying
+        ? '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>'
+        : '<path d="M8 5v14l11-7z"/>';
     }
   }
 
   function prevTrack() {
-    trackIndex = (trackIndex - 1 + tracks.length) % tracks.length;
-    renderTrack();
+    if (window.AndroidLauncher && typeof window.AndroidLauncher.mediaPrev === 'function') {
+      window.AndroidLauncher.mediaPrev();
+    } else {
+      showToast('Предыдущий трек');
+    }
   }
 
   function nextTrack() {
-    trackIndex = (trackIndex + 1) % tracks.length;
-    renderTrack();
+    if (window.AndroidLauncher && typeof window.AndroidLauncher.mediaNext === 'function') {
+      window.AndroidLauncher.mediaNext();
+    } else {
+      showToast('Следующий трек');
+    }
   }
 
+  /* --- Real Weather (Open-Meteo) --- */
+  function describeWeather(code) {
+    if (code === 0) return 'Ясно';
+    if (code === 1 || code === 2) return 'Малооблачно';
+    if (code === 3) return 'Пасмурно';
+    if (code === 45 || code === 48) return 'Туман';
+    if (code >= 51 && code <= 57) return 'Морось';
+    if (code >= 61 && code <= 67) return 'Дождь';
+    if (code >= 71 && code <= 77) return 'Снег';
+    if (code >= 80 && code <= 82) return 'Ливень';
+    if (code >= 85 && code <= 86) return 'Снегопад';
+    if (code >= 95) return 'Гроза';
+    return 'Облачно';
+  }
+
+  function renderWeather(w) {
+    if (!w) return;
+    document.getElementById('weatherTemp').textContent = Math.round(w.temp) + '°C';
+    document.getElementById('weatherDesc').textContent = describeWeather(w.code);
+    document.getElementById('weatherFeels').textContent = Math.round(w.feels) + '°C';
+    document.getElementById('weatherWind').textContent = Math.round(w.wind) + ' м/с';
+    document.getElementById('weatherHumidity').textContent = Math.round(w.humidity) + '%';
+  }
+
+  async function loadWeather(force) {
+    try {
+      const raw = localStorage.getItem(WEATHER_CACHE_KEY);
+      if (raw && !force) {
+        const cached = JSON.parse(raw);
+        renderWeather(cached.data);
+        if (Date.now() - cached.ts < WEATHER_TTL_MS) {
+          return;
+        }
+      }
+    } catch (_) {}
+
+    try {
+      const url =
+        'https://api.open-meteo.com/v1/forecast?latitude=' + currentLat.toFixed(4) +
+        '&longitude=' + currentLon.toFixed(4) +
+        '&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&wind_speed_unit=ms&timezone=auto';
+      const resp = await fetch(url);
+      if (!resp.ok) return;
+      const json = await resp.json();
+      const c = json.current;
+      if (!c) return;
+      const data = {
+        temp: c.temperature_2m,
+        feels: c.apparent_temperature,
+        humidity: c.relative_humidity_2m,
+        wind: c.wind_speed_10m,
+        code: c.weather_code
+      };
+      renderWeather(data);
+      localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({ ts: Date.now(), data }));
+    } catch (_) {}
+  }
+
+  /* --- Live GPS Leaflet Map --- */
+  function createCarIcon(bearing) {
+    const rot = Number(bearing) || 0;
+    return L.divIcon({
+      className: '',
+      iconSize: [36, 36],
+      iconAnchor: [18, 18],
+      html: `<div style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;transform:rotate(${rot}deg);">
+        <svg width="32" height="32" viewBox="0 0 32 32">
+          <circle cx="16" cy="16" r="15" fill="rgba(139,92,246,0.22)"/>
+          <polygon points="16,4 24,25 16,20 8,25" fill="#f4f4f6" stroke="#8b5cf6" stroke-width="2.2"/>
+        </svg>
+      </div>`
+    });
+  }
+
+  function initMap() {
+    if (typeof L === 'undefined') return;
+    leafletMap = L.map('leafletMap', {
+      center: [currentLat, currentLon],
+      zoom: 15,
+      zoomControl: false,
+      attributionControl: false,
+      dragging: false,
+      scrollWheelZoom: false,
+      doubleClickZoom: false,
+      touchZoom: false
+    });
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19,
+      subdomains: 'abcd'
+    }).addTo(leafletMap);
+    carMarker = L.marker([currentLat, currentLon], { icon: createCarIcon(0) }).addTo(leafletMap);
+  }
+
+  window.onLocationUpdate = function(lat, lon, speedKmh, bearing) {
+    if (typeof lat !== 'number' || typeof lon !== 'number') return;
+    currentLat = lat;
+    currentLon = lon;
+
+    const spd = Math.max(0, Math.round(speedKmh || 0));
+    document.getElementById('gpsSpeed').textContent = spd + ' км/ч';
+    document.getElementById('gpsCoordsText').innerHTML =
+      'GPS · <strong>' + lat.toFixed(4) + ', ' + lon.toFixed(4) + '</strong>';
+
+    if (leafletMap && carMarker) {
+      carMarker.setLatLng([lat, lon]);
+      carMarker.setIcon(createCarIcon(bearing));
+      leafletMap.panTo([lat, lon], { animate: true, duration: 0.6 });
+    }
+  };
+
+  /* --- Apps Grid --- */
   function setAppsPage(page) {
     currentPage = page;
     const grid = document.getElementById('appsGrid');
@@ -1135,8 +1327,11 @@
 
   updateClock();
   setInterval(updateClock, 10000);
-  renderTrack();
   setAppsPage(0);
+  initMap();
+  checkNotificationPermission();
+  loadWeather(false);
+  setInterval(() => loadWeather(true), WEATHER_TTL_MS);
 </script>
 </body>
 </html>

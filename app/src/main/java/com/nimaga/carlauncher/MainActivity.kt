@@ -1,20 +1,36 @@
 package com.nimaga.carlauncher
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
+import android.view.KeyEvent
 import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -25,6 +41,30 @@ import java.util.Locale
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var locationManager: LocationManager? = null
+    private var lastLocation: Location? = null
+    private var pageReady = false
+    private var fellBackToLocal = false
+    private var remoteLoadCompleted = false
+
+    private val remoteTimeoutRunnable = Runnable {
+        if (!remoteLoadCompleted && !fellBackToLocal) {
+            fallbackToLocal()
+        }
+    }
+
+    private val locationListener = object : LocationListener {
+        override fun onLocationChanged(location: Location) {
+            lastLocation = location
+            pushLocationToWeb(location)
+        }
+
+        @Deprecated("Deprecated in API 29")
+        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+        override fun onProviderEnabled(provider: String) {}
+        override fun onProviderDisabled(provider: String) {}
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,25 +97,177 @@ class MainActivity : AppCompatActivity() {
                 cacheMode = WebSettings.LOAD_DEFAULT
             }
 
-            webViewClient = WebViewClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    if (url != null && url.startsWith(REMOTE_URL) && !fellBackToLocal) {
+                        remoteLoadCompleted = true
+                        mainHandler.removeCallbacks(remoteTimeoutRunnable)
+                    }
+                    pageReady = true
+                    MediaListenerService.instance?.let {
+                        pushMediaToWeb(it.getCurrentMediaJson())
+                    }
+                    lastLocation?.let { pushLocationToWeb(it) }
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceError?
+                ) {
+                    super.onReceivedError(view, request, error)
+                    if (request?.isForMainFrame == true && !fellBackToLocal) {
+                        fallbackToLocal()
+                    }
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    errorResponse: WebResourceResponse?
+                ) {
+                    super.onReceivedHttpError(view, request, errorResponse)
+                    val code = errorResponse?.statusCode ?: 0
+                    if (request?.isForMainFrame == true && code >= 400 && !fellBackToLocal) {
+                        fallbackToLocal()
+                    }
+                }
+            }
             webChromeClient = WebChromeClient()
             addJavascriptInterface(LauncherBridge(), "AndroidLauncher")
-            loadUrl("file:///android_asset/car_launcher.html")
         }
 
         setContentView(webView)
         hideSystemBars()
+
+        MediaListenerService.onMediaChanged = { json ->
+            pushMediaToWeb(json)
+        }
+
+        mainHandler.postDelayed(remoteTimeoutRunnable, REMOTE_TIMEOUT_MS)
+        webView.loadUrl(REMOTE_URL)
+
+        ensureLocationUpdates()
     }
 
     override fun onResume() {
         super.onResume()
         hideSystemBars()
+        MediaListenerService.instance?.let {
+            pushMediaToWeb(it.getCurrentMediaJson())
+        }
+        ensureLocationUpdates()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        mainHandler.removeCallbacks(remoteTimeoutRunnable)
+        MediaListenerService.onMediaChanged = null
+        try {
+            locationManager?.removeUpdates(locationListener)
+        } catch (_: Exception) {
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
             hideSystemBars()
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_LOCATION &&
+            grantResults.any { it == PackageManager.PERMISSION_GRANTED }
+        ) {
+            startLocationListening()
+        }
+    }
+
+    private fun fallbackToLocal() {
+        if (fellBackToLocal) return
+        fellBackToLocal = true
+        mainHandler.removeCallbacks(remoteTimeoutRunnable)
+        mainHandler.post {
+            webView.stopLoading()
+            webView.loadUrl(LOCAL_URL)
+        }
+    }
+
+    private fun pushMediaToWeb(json: String) {
+        if (!pageReady) return
+        val escaped = JSONObject.quote(json)
+        mainHandler.post {
+            webView.evaluateJavascript(
+                "if(window.onMediaUpdate){window.onMediaUpdate(JSON.parse($escaped));}",
+                null
+            )
+        }
+    }
+
+    private fun pushLocationToWeb(loc: Location) {
+        if (!pageReady) return
+        val lat = loc.latitude
+        val lon = loc.longitude
+        val speedKmh = loc.speed * 3.6f
+        val bearing = loc.bearing
+        mainHandler.post {
+            webView.evaluateJavascript(
+                "if(window.onLocationUpdate){window.onLocationUpdate($lat,$lon,$speedKmh,$bearing);}",
+                null
+            )
+        }
+    }
+
+    private fun ensureLocationUpdates() {
+        val fineGranted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (!fineGranted && !coarseGranted) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                ),
+                REQ_LOCATION
+            )
+            return
+        }
+        startLocationListening()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startLocationListening() {
+        try {
+            val lm = locationManager ?: (getSystemService(Context.LOCATION_SERVICE) as LocationManager)
+                .also { locationManager = it }
+
+            val lastGps = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+            val lastNet = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+            val best = listOfNotNull(lastGps, lastNet).maxByOrNull { it.time }
+            if (best != null) {
+                lastLocation = best
+                pushLocationToWeb(best)
+            }
+
+            if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 5f, locationListener)
+            }
+            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 15f, locationListener)
+            }
+        } catch (_: Exception) {
         }
     }
 
@@ -86,9 +278,29 @@ class MainActivity : AppCompatActivity() {
         controller.hide(WindowInsetsCompat.Type.systemBars())
     }
 
+    private fun isNotificationAccessEnabled(): Boolean {
+        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
+            ?: return false
+        val expected = ComponentName(this, MediaListenerService::class.java).flattenToString()
+        return flat.split(":").any { it.equals(expected, ignoreCase = true) }
+    }
+
+    private fun dispatchMediaKeyFallback(keyCode: Int) {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val eventTime = SystemClock.uptimeMillis()
+        audioManager.dispatchMediaKeyEvent(
+            KeyEvent(eventTime, eventTime, KeyEvent.ACTION_DOWN, keyCode, 0)
+        )
+        audioManager.dispatchMediaKeyEvent(
+            KeyEvent(eventTime, eventTime, KeyEvent.ACTION_UP, keyCode, 0)
+        )
+    }
+
     private inner class LauncherBridge {
 
         private val knownAliases: Map<String, List<String>> = mapOf(
+            "яндекс музыка" to listOf("ru.yandex.music", "com.yandex.music"),
+            "я.музыка" to listOf("ru.yandex.music", "com.yandex.music"),
             "навигатор" to listOf(
                 "ru.yandex.yandexnavi",
                 "ru.yandex.yandexmaps",
@@ -97,8 +309,6 @@ class MainActivity : AppCompatActivity() {
                 "com.navitel",
                 "com.waze"
             ),
-            "яндекс музыка" to listOf("ru.yandex.music", "com.yandex.music"),
-            "я.музыка" to listOf("ru.yandex.music", "com.yandex.music"),
             "spotify" to listOf("com.spotify.music", "com.spotify.lite"),
             "youtube" to listOf("com.google.android.youtube", "app.revanced.android.youtube"),
             "радио" to listOf(
@@ -119,6 +329,7 @@ class MainActivity : AppCompatActivity() {
                 "com.ts.main.media",
                 "com.aimp.player",
                 "com.maxmpz.audioplayer",
+                "ru.yandex.music",
                 "com.yandex.music",
                 "ru.vk.music",
                 "com.google.android.music"
@@ -158,14 +369,12 @@ class MainActivity : AppCompatActivity() {
 
             val pm = packageManager
 
-            // 1. Direct package launch
             pm.getLaunchIntentForPackage(query)?.let { intent ->
                 return startSafely(intent)
             }
 
             val lower = query.lowercase(Locale.getDefault())
 
-            // 2. Known car-head-unit aliases
             for ((key, packages) in knownAliases) {
                 if (lower == key || lower.contains(key)) {
                     for (pkg in packages) {
@@ -176,7 +385,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            // 3. Match by installed app label or package name
             val apps = queryLaunchableApps(pm)
             val exactMatch = apps.firstOrNull {
                 it.label.equals(query, ignoreCase = true) ||
@@ -198,7 +406,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            // 4. Fallback for Settings
             if (lower.contains("настрой") || lower.contains("setting")) {
                 return startSafely(Intent(Settings.ACTION_SETTINGS))
             }
@@ -217,6 +424,47 @@ class MainActivity : AppCompatActivity() {
                 array.put(obj)
             }
             return array.toString()
+        }
+
+        @JavascriptInterface
+        fun mediaPlayPause() {
+            val service = MediaListenerService.instance
+            if (service != null) {
+                service.playPause()
+            } else {
+                dispatchMediaKeyFallback(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            }
+        }
+
+        @JavascriptInterface
+        fun mediaNext() {
+            val service = MediaListenerService.instance
+            if (service != null) {
+                service.next()
+            } else {
+                dispatchMediaKeyFallback(KeyEvent.KEYCODE_MEDIA_NEXT)
+            }
+        }
+
+        @JavascriptInterface
+        fun mediaPrev() {
+            val service = MediaListenerService.instance
+            if (service != null) {
+                service.prev()
+            } else {
+                dispatchMediaKeyFallback(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+            }
+        }
+
+        @JavascriptInterface
+        fun hasNotificationAccess(): Boolean = isNotificationAccessEnabled()
+
+        @JavascriptInterface
+        fun openNotificationAccessSettings() {
+            val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startSafely(intent)
         }
 
         private fun startSafely(intent: Intent): Boolean {
@@ -260,4 +508,12 @@ class MainActivity : AppCompatActivity() {
         val label: String,
         val packageName: String
     )
+
+    companion object {
+        private const val REMOTE_URL =
+            "https://nimagakaz-sketch.github.io/Car-launcher/car_launcher.html"
+        private const val LOCAL_URL = "file:///android_asset/car_launcher.html"
+        private const val REMOTE_TIMEOUT_MS = 3500L
+        private const val REQ_LOCATION = 1001
+    }
 }
