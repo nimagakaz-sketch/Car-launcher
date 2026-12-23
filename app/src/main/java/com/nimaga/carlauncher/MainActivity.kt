@@ -41,6 +41,7 @@ import java.util.Locale
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
+    private lateinit var obdManager: ObdManager
     private val mainHandler = Handler(Looper.getMainLooper())
     private var locationManager: LocationManager? = null
     private var lastLocation: Location? = null
@@ -109,6 +110,7 @@ class MainActivity : AppCompatActivity() {
                         pushMediaToWeb(it.getCurrentMediaJson())
                     }
                     lastLocation?.let { pushLocationToWeb(it) }
+                    pushObdToWeb(obdManager.getStatusJson())
                 }
 
                 override fun onReceivedError(
@@ -141,6 +143,11 @@ class MainActivity : AppCompatActivity() {
         setContentView(webView)
         hideSystemBars()
 
+        obdManager = ObdManager(this)
+        obdManager.onUpdate = { json ->
+            pushObdToWeb(json)
+        }
+
         MediaListenerService.onMediaChanged = { json ->
             pushMediaToWeb(json)
         }
@@ -148,7 +155,8 @@ class MainActivity : AppCompatActivity() {
         mainHandler.postDelayed(remoteTimeoutRunnable, REMOTE_TIMEOUT_MS)
         webView.loadUrl(REMOTE_URL)
 
-        ensureLocationUpdates()
+        ensurePermissions()
+        obdManager.startAutoConnect()
     }
 
     override fun onResume() {
@@ -157,13 +165,16 @@ class MainActivity : AppCompatActivity() {
         MediaListenerService.instance?.let {
             pushMediaToWeb(it.getCurrentMediaJson())
         }
-        ensureLocationUpdates()
+        if (obdManager.hasBluetoothPermission()) {
+            obdManager.startAutoConnect()
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
         mainHandler.removeCallbacks(remoteTimeoutRunnable)
         MediaListenerService.onMediaChanged = null
+        obdManager.destroy()
         try {
             locationManager?.removeUpdates(locationListener)
         } catch (_: Exception) {
@@ -183,10 +194,19 @@ class MainActivity : AppCompatActivity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQ_LOCATION &&
-            grantResults.any { it == PackageManager.PERMISSION_GRANTED }
-        ) {
-            startLocationListening()
+        if (requestCode == REQ_PERMISSIONS) {
+            val fineGranted = ContextCompat.checkSelfPermission(
+                this, Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+            val coarseGranted = ContextCompat.checkSelfPermission(
+                this, Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+            if (fineGranted || coarseGranted) {
+                startLocationListening()
+            }
+            if (obdManager.hasBluetoothPermission()) {
+                obdManager.startAutoConnect()
+            }
         }
     }
 
@@ -225,7 +245,19 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun ensureLocationUpdates() {
+    private fun pushObdToWeb(json: String) {
+        if (!pageReady) return
+        val escaped = JSONObject.quote(json)
+        mainHandler.post {
+            webView.evaluateJavascript(
+                "if(window.onObdUpdate){window.onObdUpdate(JSON.parse($escaped));}",
+                null
+            )
+        }
+    }
+
+    private fun ensurePermissions() {
+        val needed = mutableListOf<String>()
         val fineGranted = ContextCompat.checkSelfPermission(
             this, Manifest.permission.ACCESS_FINE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
@@ -234,17 +266,23 @@ class MainActivity : AppCompatActivity() {
         ) == PackageManager.PERMISSION_GRANTED
 
         if (!fineGranted && !coarseGranted) {
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                ),
-                REQ_LOCATION
-            )
-            return
+            needed.add(Manifest.permission.ACCESS_FINE_LOCATION)
+            needed.add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        } else {
+            startLocationListening()
         }
-        startLocationListening()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(
+                this, Manifest.permission.BLUETOOTH_CONNECT
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            needed.add(Manifest.permission.BLUETOOTH_CONNECT)
+        }
+
+        if (needed.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, needed.toTypedArray(), REQ_PERMISSIONS)
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -467,6 +505,22 @@ class MainActivity : AppCompatActivity() {
             startSafely(intent)
         }
 
+        @JavascriptInterface
+        fun getPairedBluetoothDevices(): String = obdManager.getPairedDevicesJson()
+
+        @JavascriptInterface
+        fun connectObd(macAddress: String) {
+            obdManager.connect(macAddress)
+        }
+
+        @JavascriptInterface
+        fun disconnectObd() {
+            obdManager.disconnect()
+        }
+
+        @JavascriptInterface
+        fun getObdStatus(): String = obdManager.getStatusJson()
+
         private fun startSafely(intent: Intent): Boolean {
             return try {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -514,6 +568,6 @@ class MainActivity : AppCompatActivity() {
             "https://nimagakaz-sketch.github.io/Car-launcher/car_launcher.html"
         private const val LOCAL_URL = "file:///android_asset/car_launcher.html"
         private const val REMOTE_TIMEOUT_MS = 3500L
-        private const val REQ_LOCATION = 1001
+        private const val REQ_PERMISSIONS = 1001
     }
 }

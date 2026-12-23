@@ -630,6 +630,139 @@
     color: var(--accent-bright);
   }
 
+  .obd-val.status-ok {
+    font-size: 14px;
+    color: #34d399;
+  }
+
+  .obd-val.status-off {
+    font-size: 14px;
+    color: var(--text-secondary);
+  }
+
+  .info-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .obd-gear-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .obd-gear-btn:hover {
+    border-color: var(--border-accent);
+    color: var(--accent-bright);
+  }
+
+  .obd-gear-btn svg {
+    width: 15px;
+    height: 15px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* OBD Modal */
+  .obd-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 5, 7, 0.78);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+  }
+
+  .obd-modal {
+    width: 440px;
+    max-width: 90vw;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-accent);
+    border-radius: 20px;
+    padding: 20px 22px;
+    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
+  }
+
+  .obd-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .obd-modal-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .obd-modal-close {
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    border-radius: 10px;
+    padding: 6px 12px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .obd-device-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 260px;
+    overflow-y: auto;
+  }
+
+  .obd-device-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 14px;
+    padding: 12px 14px;
+  }
+
+  .obd-device-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .obd-device-mac {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+  }
+
+  .obd-connect-btn {
+    background: var(--accent);
+    border: 1px solid var(--accent-bright);
+    color: #ffffff;
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
   .hidden {
     display: none !important;
   }
@@ -914,7 +1047,15 @@
             <div class="card info-card" onclick="toggleInfoCard()">
               <div class="info-header">
                 <span class="info-title" id="infoTitle">Погода · Кемерово</span>
-                <span class="info-switch-hint" id="infoHint">Нажмите для OBD-II</span>
+                <div class="info-actions">
+                  <button class="obd-gear-btn" onclick="openObdModal(event)" title="Выбор OBD-II адаптера">
+                    <svg viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="3"></circle>
+                      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                  </button>
+                  <span class="info-switch-hint" id="infoHint">Нажмите для OBD-II</span>
+                </div>
               </div>
 
               <div id="weatherPanel">
@@ -940,19 +1081,19 @@
                 <div class="obd-grid">
                   <div class="obd-item">
                     <div class="obd-label">Обороты (RPM)</div>
-                    <div class="obd-val accent">1 450</div>
+                    <div class="obd-val accent" id="obdRpm">1 450</div>
                   </div>
                   <div class="obd-item">
                     <div class="obd-label">Охл. жидкость</div>
-                    <div class="obd-val">88 °C</div>
+                    <div class="obd-val" id="obdCoolant">88 °C</div>
                   </div>
                   <div class="obd-item">
                     <div class="obd-label">Напряжение АКБ</div>
-                    <div class="obd-val">14.2 V</div>
+                    <div class="obd-val" id="obdVoltage">14.2 V</div>
                   </div>
                   <div class="obd-item">
-                    <div class="obd-label">Расход</div>
-                    <div class="obd-val">8.6 л/100</div>
+                    <div class="obd-label">Статус ELM327</div>
+                    <div class="obd-val status-off" id="obdStatus">Демо-режим</div>
                   </div>
                 </div>
               </div>
@@ -977,6 +1118,16 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <div class="obd-modal-backdrop hidden" id="obdModal" onclick="closeObdModal()">
+    <div class="obd-modal" onclick="event.stopPropagation()">
+      <div class="obd-modal-head">
+        <div class="obd-modal-title">Bluetooth OBD-II адаптер</div>
+        <button class="obd-modal-close" onclick="closeObdModal()">Закрыть</button>
+      </div>
+      <div class="obd-device-list" id="obdDeviceList"></div>
+    </div>
   </div>
 
   <div class="toast" id="toast"></div>
@@ -1458,6 +1609,78 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
   }
 
+  /* --- Live OBD-II Telemetry --- */
+  window.onObdUpdate = function(data) {
+    if (!data) return;
+    const rpmEl = document.getElementById('obdRpm');
+    const coolantEl = document.getElementById('obdCoolant');
+    const voltEl = document.getElementById('obdVoltage');
+    const statusEl = document.getElementById('obdStatus');
+
+    if (data.connected) {
+      const rpmNum = Number(data.rpm) || 0;
+      rpmEl.textContent = rpmNum.toLocaleString('ru-RU');
+      coolantEl.textContent = (data.coolant !== undefined ? data.coolant : '--') + ' °C';
+      voltEl.textContent = data.voltage || '--';
+      statusEl.textContent = data.deviceName ? 'ELM327 · ' + data.deviceName : 'ELM327 подключён';
+      statusEl.className = 'obd-val status-ok';
+    } else {
+      rpmEl.textContent = '--';
+      coolantEl.textContent = '-- °C';
+      voltEl.textContent = '--';
+      statusEl.textContent = 'Нет связи';
+      statusEl.className = 'obd-val status-off';
+    }
+  };
+
+  function openObdModal(e) {
+    if (e) e.stopPropagation();
+    const modal = document.getElementById('obdModal');
+    const listEl = document.getElementById('obdDeviceList');
+
+    let devices = [];
+    if (window.AndroidLauncher && typeof window.AndroidLauncher.getPairedBluetoothDevices === 'function') {
+      try {
+        devices = JSON.parse(window.AndroidLauncher.getPairedBluetoothDevices());
+      } catch (_) {}
+    } else {
+      devices = [
+        { name: 'OBDII (Демо)', mac: '00:1D:A5:68:98:8B' },
+        { name: 'ELM327 v1.5 (Демо)', mac: '66:1E:11:00:22:33' }
+      ];
+    }
+
+    if (!devices || devices.length === 0) {
+      listEl.innerHTML = '<div style="color:var(--text-secondary);font-size:13px;padding:8px 0;">Нет спаренных Bluetooth-устройств. Сначала спарьте ELM327 в настройках Android.</div>';
+    } else {
+      listEl.innerHTML = devices.map(d => `
+        <div class="obd-device-row">
+          <div>
+            <div class="obd-device-name">${escapeHtml(d.name || 'Bluetooth')}</div>
+            <div class="obd-device-mac">${escapeHtml(d.mac || '')}</div>
+          </div>
+          <button class="obd-connect-btn" onclick="selectObdDevice('${escapeHtml(d.mac || '')}')">Подключить</button>
+        </div>
+      `).join('');
+    }
+
+    modal.classList.remove('hidden');
+  }
+
+  function closeObdModal() {
+    document.getElementById('obdModal').classList.add('hidden');
+  }
+
+  function selectObdDevice(mac) {
+    closeObdModal();
+    if (window.AndroidLauncher && typeof window.AndroidLauncher.connectObd === 'function') {
+      window.AndroidLauncher.connectObd(mac);
+      showToast('Подключение к ' + mac + '...');
+    } else {
+      showToast('Выбран адаптер: ' + mac + ' (демо)');
+    }
+  }
+
   updateClock();
   setInterval(updateClock, 10000);
   renderAppsPages();
@@ -1465,6 +1688,11 @@
   checkNotificationPermission();
   loadWeather(false);
   setInterval(() => loadWeather(true), WEATHER_TTL_MS);
+  if (window.AndroidLauncher && typeof window.AndroidLauncher.getObdStatus === 'function') {
+    try {
+      window.onObdUpdate(JSON.parse(window.AndroidLauncher.getObdStatus()));
+    } catch (_) {}
+  }
 </script>
 </body>
 </html>
