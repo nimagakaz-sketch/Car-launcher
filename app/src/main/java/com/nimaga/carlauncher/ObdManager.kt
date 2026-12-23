@@ -103,6 +103,8 @@ class ObdManager(private val context: Context) {
         onUpdate = null
     }
 
+    fun isConnected(): Boolean = connected
+
     fun getStatusJson(): String {
         return JSONObject().apply {
             put("connected", connected)

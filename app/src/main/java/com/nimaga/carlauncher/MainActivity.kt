@@ -2,15 +2,21 @@ package com.nimaga.carlauncher
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.UiModeManager
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -520,6 +526,63 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun getObdStatus(): String = obdManager.getStatusJson()
+
+        @JavascriptInterface
+        fun isWifiConnected(): Boolean {
+            return try {
+                val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    val network = cm.activeNetwork ?: return false
+                    val caps = cm.getNetworkCapabilities(network) ?: return false
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                } else {
+                    @Suppress("DEPRECATION")
+                    cm.activeNetworkInfo?.let {
+                        it.isConnected && it.type == ConnectivityManager.TYPE_WIFI
+                    } ?: false
+                }
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        @SuppressLint("MissingPermission")
+        fun isBluetoothConnected(): Boolean {
+            if (obdManager.isConnected()) return true
+            return try {
+                val bm = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+                val adapter = bm?.adapter ?: return false
+                if (!adapter.isEnabled) return false
+                if (!obdManager.hasBluetoothPermission()) return true
+                adapter.getProfileConnectionState(BluetoothProfile.A2DP) ==
+                    BluetoothProfile.STATE_CONNECTED ||
+                    adapter.getProfileConnectionState(BluetoothProfile.HEADSET) ==
+                    BluetoothProfile.STATE_CONNECTED
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun isGpsEnabled(): Boolean {
+            return try {
+                val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+                lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun isSystemNightMode(): Boolean {
+            val uiModeManager = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+            if (uiModeManager?.nightMode == UiModeManager.MODE_NIGHT_YES) {
+                return true
+            }
+            val nightFlag = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            return nightFlag == Configuration.UI_MODE_NIGHT_YES
+        }
 
         private fun startSafely(intent: Intent): Boolean {
             return try {

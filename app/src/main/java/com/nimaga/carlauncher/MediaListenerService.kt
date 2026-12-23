@@ -3,17 +3,22 @@ package com.nimaga.carlauncher
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.service.notification.NotificationListenerService
+import android.util.Base64
 import android.view.KeyEvent
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 
 class MediaListenerService : NotificationListenerService() {
 
@@ -103,6 +108,7 @@ class MediaListenerService : NotificationListenerService() {
         val pkg = controller?.packageName ?: ""
         val duration = meta?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
         val position = state?.position ?: 0L
+        val art = extractAlbumArt(meta)
 
         return JSONObject().apply {
             put("hasSession", controller != null && title.isNotEmpty())
@@ -113,7 +119,62 @@ class MediaListenerService : NotificationListenerService() {
             put("appName", resolveAppLabel(pkg))
             put("duration", duration)
             put("position", position)
+            put("art", art)
         }.toString()
+    }
+
+    private fun extractAlbumArt(meta: MediaMetadata?): String {
+        if (meta == null) return ""
+        val bitmap = meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        if (bitmap != null) {
+            return encodeBitmapToDataUrl(bitmap)
+        }
+
+        val uriStr = meta.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
+            ?: meta.getString(MediaMetadata.METADATA_KEY_ART_URI)
+            ?: meta.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
+            ?: return ""
+
+        if (uriStr.startsWith("http://") || uriStr.startsWith("https://")) {
+            return uriStr
+        }
+
+        return try {
+            val uri = Uri.parse(uriStr)
+            contentResolver.openInputStream(uri)?.use { stream ->
+                val decoded = BitmapFactory.decodeStream(stream)
+                if (decoded != null) encodeBitmapToDataUrl(decoded) else ""
+            } ?: ""
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun encodeBitmapToDataUrl(source: Bitmap): String {
+        return try {
+            val maxDim = 128
+            val w = source.width
+            val h = source.height
+            val scaled = if (w > maxDim || h > maxDim) {
+                val ratio = minOf(maxDim.toFloat() / w, maxDim.toFloat() / h)
+                Bitmap.createScaledBitmap(
+                    source,
+                    (w * ratio).toInt().coerceAtLeast(1),
+                    (h * ratio).toInt().coerceAtLeast(1),
+                    true
+                )
+            } else {
+                source
+            }
+            val out = ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.JPEG, 75, out)
+            val b64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+            "data:image/jpeg;base64,$b64"
+        } catch (_: Exception) {
+            ""
+        }
     }
 
     private fun resolveAppLabel(pkg: String): String {

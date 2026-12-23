@@ -21,6 +21,24 @@
     --text-muted: #585f6b;
   }
 
+  [data-theme="night"] {
+    --bg-root: #020204;
+    --bg-panel: #0a0b0e;
+    --bg-card: #101217;
+    --bg-card-hover: #151820;
+    --border-subtle: rgba(255, 255, 255, 0.05);
+    --border-accent: rgba(124, 58, 237, 0.3);
+    --accent: #7c3aed;
+    --accent-bright: #9f7aea;
+    --accent-dim: rgba(124, 58, 237, 0.12);
+    --text-primary: #e4e5ea;
+    --text-secondary: #767d8a;
+  }
+
+  [data-theme="night"] .leaflet-tile-pane {
+    filter: invert(100%) hue-rotate(180deg) brightness(68%) contrast(86%) grayscale(40%);
+  }
+
   * {
     box-sizing: border-box;
     margin: 0;
@@ -86,16 +104,74 @@
     letter-spacing: 0.6px;
   }
 
-  .dock-status {
-    margin-top: 8px;
-    font-size: 10px;
+  .dock-indicators {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .status-ind {
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  }
+
+  .status-ind.active {
     color: var(--accent-bright);
     background: var(--accent-dim);
-    border: 1px solid rgba(139, 92, 246, 0.22);
-    border-radius: 999px;
-    padding: 3px 8px;
-    display: inline-block;
-    letter-spacing: 0.3px;
+    border-color: var(--border-accent);
+  }
+
+  .status-ind svg {
+    width: 13px;
+    height: 13px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2.1;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .theme-toggle-btn {
+    margin-top: 8px;
+    width: 100%;
+    height: 26px;
+    border-radius: 9px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .theme-toggle-btn:hover {
+    border-color: var(--border-accent);
+    color: var(--accent-bright);
+  }
+
+  .theme-toggle-btn svg {
+    width: 12px;
+    height: 12px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   .dock-quick {
@@ -439,8 +515,45 @@
     100% { transform: scaleY(1); }
   }
 
-  .track-info {
+  .track-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
     margin: 8px 0;
+  }
+
+  .track-art {
+    width: 64px;
+    height: 64px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.22), rgba(24, 27, 32, 0.9));
+    border: 1px solid var(--border-accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .track-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .track-art svg {
+    width: 26px;
+    height: 26px;
+    stroke: var(--accent-bright);
+    fill: none;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .track-info {
+    min-width: 0;
+    flex: 1;
   }
 
   .track-title {
@@ -929,7 +1042,21 @@
       <div class="dock-clock">
         <div class="clock-time" id="clockTime">12:00</div>
         <div class="clock-date" id="clockDate">ПН, 22 ДЕК</div>
-        <div class="dock-status">TS7 · 1280×720</div>
+        <div class="dock-indicators">
+          <div class="status-ind" id="indWifi" title="Wi-Fi">
+            <svg viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>
+          </div>
+          <div class="status-ind" id="indBt" title="Bluetooth / OBD-II">
+            <svg viewBox="0 0 24 24"><polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"></polyline></svg>
+          </div>
+          <div class="status-ind" id="indGps" title="GPS">
+            <svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+          </div>
+        </div>
+        <button class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleNightMode()" title="День / Ночь">
+          <svg id="themeIcon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+          <span id="themeLabel">День</span>
+        </button>
       </div>
 
       <div class="dock-quick">
@@ -991,10 +1118,7 @@
             <div class="map-footer">
               <div class="map-pill">
                 <span class="dot-live"></span>
-                <span id="gpsCoordsText">GPS · <strong>55.3549, 86.0873</strong></span>
-              </div>
-              <div class="map-pill">
-                <span>Кемерово</span>
+                <span id="gpsStreetText">Кемерово</span>
               </div>
             </div>
           </div>
@@ -1015,9 +1139,19 @@
                 </div>
               </div>
 
-              <div class="track-info">
-                <div class="track-title" id="trackTitle">Нет воспроизведения</div>
-                <div class="track-artist" id="trackArtist">Включите Яндекс Музыку, Spotify или BT Audio</div>
+              <div class="track-row">
+                <div class="track-art">
+                  <img id="trackArtImg" class="hidden" alt="Album Art" />
+                  <svg id="trackArtFallback" viewBox="0 0 24 24">
+                    <path d="M9 18V5l12-2v13"></path>
+                    <circle cx="6" cy="18" r="3"></circle>
+                    <circle cx="18" cy="16" r="3"></circle>
+                  </svg>
+                </div>
+                <div class="track-info">
+                  <div class="track-title" id="trackTitle">Нет воспроизведения</div>
+                  <div class="track-artist" id="trackArtist">Включите Яндекс Музыку, Spotify или BT Audio</div>
+                </div>
               </div>
 
               <div class="progress-wrap">
@@ -1256,6 +1390,8 @@
     const curEl = document.getElementById('timeCurrent');
     const totEl = document.getElementById('timeTotal');
     const fill = document.getElementById('progressFill');
+    const artImg = document.getElementById('trackArtImg');
+    const artFallback = document.getElementById('trackArtFallback');
 
     if (!data.hasSession) {
       badge.textContent = 'Медиа · Ожидание';
@@ -1267,7 +1403,20 @@
       curEl.textContent = '00:00';
       totEl.textContent = '00:00';
       fill.style.width = '0%';
+      artImg.classList.add('hidden');
+      artImg.removeAttribute('src');
+      artFallback.classList.remove('hidden');
       return;
+    }
+
+    if (data.art) {
+      artImg.src = data.art;
+      artImg.classList.remove('hidden');
+      artFallback.classList.add('hidden');
+    } else {
+      artImg.classList.add('hidden');
+      artImg.removeAttribute('src');
+      artFallback.classList.remove('hidden');
     }
 
     badge.textContent = 'Медиа · ' + (data.appName || 'Плеер');
@@ -1411,6 +1560,55 @@
     carMarker = L.marker([currentLat, currentLon], { icon: createCarIcon(0) }).addTo(leafletMap);
   }
 
+  const GEO_CACHE_KEY = 'ts7_geo_cache_v1';
+  let lastGeoLat = null;
+  let lastGeoLon = null;
+  let lastGeoFetchTs = 0;
+
+  async function reverseGeocode(lat, lon) {
+    const streetEl = document.getElementById('gpsStreetText');
+    try {
+      const raw = localStorage.getItem(GEO_CACHE_KEY);
+      if (raw) {
+        const cached = JSON.parse(raw);
+        if (cached && cached.label) {
+          const dLat = Math.abs(lat - cached.lat);
+          const dLon = Math.abs(lon - cached.lon);
+          if (dLat < 0.0015 && dLon < 0.002) {
+            streetEl.textContent = cached.label;
+            return;
+          }
+        }
+      }
+    } catch (_) {}
+
+    const now = Date.now();
+    if (lastGeoLat !== null && Math.abs(lat - lastGeoLat) < 0.0012 && Math.abs(lon - lastGeoLon) < 0.0015) {
+      return;
+    }
+    if (now - lastGeoFetchTs < 15000) return;
+
+    lastGeoLat = lat;
+    lastGeoLon = lon;
+    lastGeoFetchTs = now;
+
+    try {
+      const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' +
+        lat.toFixed(5) + '&lon=' + lon.toFixed(5) + '&accept-language=ru';
+      const resp = await fetch(url);
+      if (!resp.ok) return;
+      const json = await resp.json();
+      const addr = json.address || {};
+      const road = addr.road || addr.pedestrian || addr.suburb || addr.neighbourhood || addr.city_district || '';
+      const city = addr.city || addr.town || addr.village || 'Кемерово';
+      const label = road ? (road + ' · ' + city) : city;
+      streetEl.textContent = label;
+      localStorage.setItem(GEO_CACHE_KEY, JSON.stringify({ lat, lon, label }));
+    } catch (_) {
+      streetEl.textContent = 'Кемерово';
+    }
+  }
+
   window.onLocationUpdate = function(lat, lon, speedKmh, bearing) {
     if (typeof lat !== 'number' || typeof lon !== 'number') return;
     currentLat = lat;
@@ -1418,8 +1616,8 @@
 
     const spd = Math.max(0, Math.round(speedKmh || 0));
     document.getElementById('gpsSpeed').textContent = spd + ' км/ч';
-    document.getElementById('gpsCoordsText').innerHTML =
-      'GPS · <strong>' + lat.toFixed(4) + ', ' + lon.toFixed(4) + '</strong>';
+    document.getElementById('indGps').classList.add('active');
+    reverseGeocode(lat, lon);
 
     if (leafletMap && carMarker) {
       carMarker.setLatLng([lat, lon]);
@@ -1681,8 +1879,70 @@
     }
   }
 
+  /* --- Dock Indicators & Night Mode --- */
+  let manualNightOverride = null;
+
+  function applyTheme(isNight) {
+    const root = document.documentElement;
+    const label = document.getElementById('themeLabel');
+    const icon = document.getElementById('themeIcon');
+    if (isNight) {
+      root.setAttribute('data-theme', 'night');
+      label.textContent = 'Ночь';
+      icon.innerHTML = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>';
+    } else {
+      root.removeAttribute('data-theme');
+      label.textContent = 'День';
+      icon.innerHTML = '<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>';
+    }
+  }
+
+  function updateAutoTheme() {
+    if (manualNightOverride !== null) {
+      applyTheme(manualNightOverride);
+      return;
+    }
+    let sysNight = false;
+    if (window.AndroidLauncher && typeof window.AndroidLauncher.isSystemNightMode === 'function') {
+      sysNight = !!window.AndroidLauncher.isSystemNightMode();
+    }
+    const hour = new Date().getHours();
+    const timeNight = hour >= 19 || hour < 7;
+    applyTheme(sysNight || timeNight);
+  }
+
+  function toggleNightMode() {
+    const currentlyNight = document.documentElement.getAttribute('data-theme') === 'night';
+    manualNightOverride = !currentlyNight;
+    applyTheme(manualNightOverride);
+  }
+
+  function updateDockIndicators() {
+    const wifiEl = document.getElementById('indWifi');
+    const btEl = document.getElementById('indBt');
+    const gpsEl = document.getElementById('indGps');
+
+    if (window.AndroidLauncher) {
+      if (typeof window.AndroidLauncher.isWifiConnected === 'function') {
+        wifiEl.classList.toggle('active', !!window.AndroidLauncher.isWifiConnected());
+      }
+      if (typeof window.AndroidLauncher.isBluetoothConnected === 'function') {
+        btEl.classList.toggle('active', !!window.AndroidLauncher.isBluetoothConnected());
+      }
+      if (typeof window.AndroidLauncher.isGpsEnabled === 'function') {
+        gpsEl.classList.toggle('active', !!window.AndroidLauncher.isGpsEnabled());
+      }
+    } else {
+      wifiEl.classList.toggle('active', navigator.onLine);
+    }
+  }
+
   updateClock();
   setInterval(updateClock, 10000);
+  updateAutoTheme();
+  setInterval(updateAutoTheme, 60000);
+  updateDockIndicators();
+  setInterval(updateDockIndicators, 5000);
   renderAppsPages();
   initMap();
   checkNotificationPermission();
