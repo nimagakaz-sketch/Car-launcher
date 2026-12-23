@@ -664,33 +664,12 @@
     margin-top: 2px;
   }
 
-  .page-controls {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .page-btn {
-    height: 36px;
-    padding: 0 14px;
-    border-radius: 10px;
-    background: var(--bg-card);
-    border: 1px solid var(--border-subtle);
-    color: var(--text-primary);
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .page-btn:disabled {
-    opacity: 0.35;
-    cursor: default;
-  }
-
   .page-dots {
     display: flex;
-    gap: 8px;
-    padding: 0 6px;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    padding-top: 16px;
   }
 
   .page-dot {
@@ -707,13 +686,29 @@
     background: var(--accent);
   }
 
-  .apps-grid {
+  .apps-track {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    flex: 1;
+    margin-top: 18px;
+  }
+
+  .apps-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  .apps-page {
+    flex: 0 0 100%;
+    width: 100%;
+    scroll-snap-align: start;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     grid-template-rows: repeat(2, 1fr);
     gap: 16px;
-    flex: 1;
-    margin-top: 18px;
   }
 
   .app-tile {
@@ -974,17 +969,14 @@
               <div class="apps-title">Все приложения</div>
               <div class="apps-subtitle" id="appsPageLabel">Страница 1 из 2</div>
             </div>
-            <div class="page-controls">
-              <button class="page-btn" id="prevPageBtn" onclick="setAppsPage(0)">Назад</button>
-              <div class="page-dots">
-                <div class="page-dot active" id="dot0" onclick="setAppsPage(0)"></div>
-                <div class="page-dot" id="dot1" onclick="setAppsPage(1)"></div>
-              </div>
-              <button class="page-btn" id="nextPageBtn" onclick="setAppsPage(1)">Далее</button>
-            </div>
           </div>
 
-          <div class="apps-grid" id="appsGrid"></div>
+          <div class="apps-track" id="appsTrack"></div>
+
+          <div class="page-dots">
+            <div class="page-dot active" id="dot0" onclick="scrollToAppsPage(0)"></div>
+            <div class="page-dot" id="dot1" onclick="scrollToAppsPage(1)"></div>
+          </div>
         </div>
       </section>
     </main>
@@ -1288,25 +1280,95 @@
     }
   };
 
-  /* --- Apps Grid --- */
-  function setAppsPage(page) {
-    currentPage = page;
-    const grid = document.getElementById('appsGrid');
-    const slice = apps.slice(page * 8, page * 8 + 8);
-    grid.innerHTML = slice.map(app => `
-      <div class="app-tile" onclick="launchApp('${app.name.replace(/'/g, "\\'")}')">
-        <div class="app-icon">
-          <svg viewBox="0 0 24 24">${app.icon}</svg>
-        </div>
-        <div class="app-name">${app.name}</div>
-      </div>
-    `).join('');
+  /* --- Apps Grid (Swipeable Pager) --- */
+  let isSwipingApps = false;
+  let swipeStartX = 0;
+  let swipeStartY = 0;
+  let swipeStartScroll = 0;
 
-    document.getElementById('appsPageLabel').textContent = 'Страница ' + (page + 1) + ' из 2';
-    document.getElementById('dot0').classList.toggle('active', page === 0);
-    document.getElementById('dot1').classList.toggle('active', page === 1);
-    document.getElementById('prevPageBtn').disabled = page === 0;
-    document.getElementById('nextPageBtn').disabled = page === 1;
+  function renderAppsPages() {
+    const track = document.getElementById('appsTrack');
+    const pageCount = Math.ceil(apps.length / 8);
+    let html = '';
+    for (let p = 0; p < pageCount; p++) {
+      const slice = apps.slice(p * 8, p * 8 + 8);
+      html += '<div class="apps-page">' + slice.map(app => `
+        <div class="app-tile" data-app="${app.name.replace(/"/g, '&quot;')}">
+          <div class="app-icon">
+            <svg viewBox="0 0 24 24">${app.icon}</svg>
+          </div>
+          <div class="app-name">${app.name}</div>
+        </div>
+      `).join('') + '</div>';
+    }
+    track.innerHTML = html;
+
+    track.addEventListener('pointerdown', e => {
+      isSwipingApps = false;
+      swipeStartX = e.clientX;
+      swipeStartY = e.clientY;
+      swipeStartScroll = track.scrollLeft;
+    }, { passive: true });
+
+    track.addEventListener('pointermove', e => {
+      if (Math.abs(e.clientX - swipeStartX) > 10 || Math.abs(e.clientY - swipeStartY) > 10) {
+        isSwipingApps = true;
+      }
+    }, { passive: true });
+
+    track.addEventListener('touchstart', e => {
+      if (e.touches && e.touches[0]) {
+        isSwipingApps = false;
+        swipeStartX = e.touches[0].clientX;
+        swipeStartY = e.touches[0].clientY;
+        swipeStartScroll = track.scrollLeft;
+      }
+    }, { passive: true });
+
+    track.addEventListener('touchmove', e => {
+      if (e.touches && e.touches[0]) {
+        const dx = Math.abs(e.touches[0].clientX - swipeStartX);
+        const dy = Math.abs(e.touches[0].clientY - swipeStartY);
+        if (dx > 10 || dy > 10) {
+          isSwipingApps = true;
+        }
+      }
+    }, { passive: true });
+
+    track.addEventListener('scroll', () => {
+      if (Math.abs(track.scrollLeft - swipeStartScroll) > 6) {
+        isSwipingApps = true;
+      }
+      const w = track.clientWidth || 1;
+      const page = Math.max(0, Math.min(pageCount - 1, Math.round(track.scrollLeft / w)));
+      updatePageIndicators(page, pageCount);
+    }, { passive: true });
+
+    track.addEventListener('click', e => {
+      if (isSwipingApps) {
+        isSwipingApps = false;
+        return;
+      }
+      const tile = e.target.closest('.app-tile');
+      if (tile && tile.dataset.app) {
+        launchApp(tile.dataset.app);
+      }
+    });
+  }
+
+  function updatePageIndicators(page, pageCount) {
+    currentPage = page;
+    document.getElementById('appsPageLabel').textContent =
+      'Страница ' + (page + 1) + ' из ' + pageCount;
+    for (let i = 0; i < pageCount; i++) {
+      const dot = document.getElementById('dot' + i);
+      if (dot) dot.classList.toggle('active', i === page);
+    }
+  }
+
+  function scrollToAppsPage(page) {
+    const track = document.getElementById('appsTrack');
+    track.scrollTo({ left: page * track.clientWidth, behavior: 'smooth' });
   }
 
   function launchApp(name) {
@@ -1330,7 +1392,7 @@
 
   updateClock();
   setInterval(updateClock, 10000);
-  setAppsPage(0);
+  renderAppsPages();
   initMap();
   checkNotificationPermission();
   loadWeather(false);
